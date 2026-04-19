@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CoC Style Battle System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=DotGothic16&display=swap');
+
+        body {
+            background-color: #1a1a1a;
+            color: #fff;
+            font-family: 'DotGothic16', sans-serif;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .game-container {
+            width: 98%;
+            max-width: 950px;
+            max-height: 98vh;
+            aspect-ratio: 16 / 12;
+            background: #000;
+            border: 4px solid #fff;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 0 40px rgba(0,0,0,0.8);
+        }
+
+        /* Title Screen */
+        #titleScreen {
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle, #2d3748 0%, #000 100%);
+            z-index: 200;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+
+        .title-text {
+            font-size: 4rem;
+            margin-bottom: 2rem;
+            text-shadow: 0 0 20px rgba(255,255,255,0.5);
+            letter-spacing: 0.5rem;
+        }
+
+        /* Cut-in Effects */
+        .cut-in {
+            position: absolute;
+            top: 40%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 5rem;
+            font-weight: bold;
+            color: #fff;
+            text-shadow: 0 0 30px rgba(255,0,0,0.8);
+            white-space: nowrap;
+            z-index: 150;
+            pointer-events: none;
+            opacity: 0;
+            display: none;
+        }
+
+        @keyframes cutInAnim {
+            0% { opacity: 0; transform: translate(-50%, -50%) scale(2); }
+            20% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+            80% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+        }
+
+        .battle-screen {
+            flex: 2;
+            background: linear-gradient(to bottom, #1a202c 0%, #000 100%);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            overflow: hidden;
+        }
+
+        .enemy-area {
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            gap: 20px;
+            width: 100%;
+            height: 400px;
+        }
+
+        .enemy-unit {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: all 0.5s ease;
+        }
+
+        .enemy-sprite-container {
+            width: 180px;
+            height: 180px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            filter: drop-shadow(0 0 15px rgba(255,255,255,0.2));
+            position: relative;
+        }
+
+        .enemy-unit.boss .enemy-sprite-container {
+            width: 320px;
+            height: 320px;
+        }
+
+        .enemy-sprite-img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
+        /* Adjust Shadow image appearance to maintain its aesthetic */
+        .shadow .enemy-sprite-img {
+            filter: grayscale(0.5) brightness(0.8) drop-shadow(0 0 8px #4a5568);
+        }
+
+        .bar-container {
+            width: 100px;
+            height: 8px;
+            background: #222;
+            border: 1px solid #fff;
+            position: relative;
+            overflow: hidden;
+            margin-top: 5px;
+        }
+        
+        .boss .bar-container {
+            width: 240px;
+            height: 12px;
+        }
+
+        .bar-fill {
+            height: 100%;
+            transition: width 0.3s ease;
+        }
+
+        .enemy-hp-fill { background: #9b2c2c; }
+
+        .bottom-panel {
+            height: 220px;
+            background: #000;
+            border-top: 4px solid #fff;
+            display: flex;
+        }
+
+        .players-container {
+            display: flex;
+            flex: 2;
+            border-right: 4px solid #fff;
+        }
+
+        .player-unit {
+            flex: 1;
+            border-right: 1px solid #444;
+            padding: 10px 6px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            background: #050505;
+            transition: background 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .player-unit.active {
+            background: #1a202c;
+            box-shadow: inset 0 0 15px rgba(255,255,255,0.1);
+        }
+
+        .player-unit.target-active {
+            background: #451a1a;
+            box-shadow: inset 0 0 20px rgba(239, 68, 68, 0.4);
+        }
+
+        .player-unit:last-child {
+            border-right: none;
+        }
+
+        .unit-name {
+            font-size: 16px;
+            font-weight: bold;
+            border-bottom: 2px solid #fff;
+            padding-bottom: 2px;
+        }
+
+        .unit-name.dead { color: #ef4444; text-decoration: line-through; }
+
+        .hp-counter {
+            font-size: 20px;
+            color: #ef4444;
+            font-weight: bold;
+            text-align: center;
+            background: #111;
+            border: 1px solid #333;
+            padding: 2px 0;
+        }
+
+        .log-panel {
+            flex: 1.2;
+            padding: 12px;
+            font-size: 13px;
+            line-height: 1.6;
+            overflow-y: auto;
+            background: #0a0a0a;
+            color: #ccc;
+        }
+
+        .command-area {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-top: auto;
+            height: 90px;
+            position: relative;
+        }
+
+        .skill-selector {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background: #111;
+            border: 1px solid #fff;
+            display: none;
+            flex-direction: column;
+            z-index: 10;
+            max-height: 90px;
+            overflow-y: auto;
+        }
+
+        .skill-selector.open {
+            display: flex;
+        }
+
+        .btn {
+            background: #222;
+            border: 1px solid #555;
+            color: #fff;
+            text-align: center;
+            padding: 6px 4px;
+            font-size: 12px;
+            cursor: pointer;
+            width: 100%;
+            border-radius: 2px;
+            transition: all 0.2s;
+        }
+
+        .btn:hover:not(:disabled) { background: #444; border-color: #fff; }
+        .btn:disabled { color: #444; background: #0a0a0a; border-color: #222; cursor: not-allowed; }
+
+        .btn-skill {
+            border: none;
+            border-bottom: 1px solid #333;
+            padding: 8px 4px;
+            background: #000;
+        }
+        .btn-skill:hover { background: #333; }
+        .btn-back { background: #442222; border-top: 1px solid #fff; }
+
+        .btn-evade {
+            background: #ef4444;
+            border: 2px solid #fff;
+            font-weight: bold;
+            animation: pulse 0.5s infinite alternate;
+        }
+
+        .btn-protect {
+            background: #3b82f6;
+            border: 2px solid #fff;
+            font-weight: bold;
+        }
+
+        @keyframes pulse {
+            from { opacity: 0.8; transform: scale(0.98); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .dice-roll { color: #fde047; font-weight: bold; }
+        
+        .damage-num {
+            position: absolute;
+            font-weight: bold;
+            font-size: 40px;
+            color: #ff4d4d;
+            text-shadow: 2px 2px #000;
+            pointer-events: none;
+            animation: up-fade 0.8s ease-out forwards;
+            z-index: 60;
+        }
+
+        @keyframes up-fade {
+            0% { transform: translateY(0); opacity: 1; }
+            100% { transform: translateY(-70px); opacity: 0; }
+        }
+
+        .overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(0,0,0,0.9);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .status-badge {
+            font-size: 10px;
+            padding: 1px 4px;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+        .badge-bind { background: #7c3aed; color: white; }
+        .badge-stun { background: #facc15; color: black; }
+        .badge-focus { background: #10b981; color: white; }
+        .badge-counter { background: #f59e0b; color: white; }
+        .badge-lockon { background: #ef4444; color: white; }
+
+        .enemy-target-marker {
+            position: absolute;
+            top: -30px;
+            color: #ef4444;
+            font-size: 24px;
+            animation: bounce 0.5s infinite alternate;
+            display: none;
+        }
+
+        @keyframes bounce {
+            from { transform: translateY(0); }
+            to { transform: translateY(-10px); }
+        }
+        
+        .selecting-target .enemy-unit:hover {
+            cursor: pointer;
+            filter: brightness(1.5);
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <!-- Title Screen -->
+    <div id="titleScreen">
+        <h1 class="title-text">クトゥルフの呼び声風<br>バトルセッション</h1>
+        <button class="btn border-4 border-white px-16 py-6 w-auto font-bold text-2xl hover:bg-white hover:text-black transition-all" onclick="startGame()">探索を開始する</button>
+    </div>
+
+    <!-- Cut-in Display -->
+    <div id="cutIn" class="cut-in"></div>
+
+    <div class="battle-screen" id="battleBoard">
+        <div class="enemy-area" id="enemyArea">
+            <!-- Enemies rendered here -->
+        </div>
+    </div>
+
+    <div class="bottom-panel">
+        <div class="players-container" id="playersContainer">
+            <!-- Players rendered here -->
+        </div>
+        <div class="log-panel" id="logBox"></div>
+    </div>
+
+    <div id="overlay" class="overlay">
+        <h2 id="resultTitle" class="text-6xl mb-10 text-white font-bold">VICTORY</h2>
+        <button class="btn border-4 border-white px-16 py-6 justify-center rounded-xl w-auto mx-auto font-bold text-2xl" onclick="location.reload()">再挑戦</button>
+    </div>
+</div>
+
+<script>
+    const playerSkills = [
+        {
+            f1: { name: "警棒", rate: 75, dmg: () => rollDice(4) + 1 },
+            f2: { name: "拳銃", rate: 60, dmg: () => rollDice(6) },
+            f3: { name: "刺又", rate: 40, dmg: () => rollDice(2), effect: "bind" }
+        },
+        {
+            f1: { name: "日本刀", rate: 55, dmg: () => rollDice(10) + 3 },
+            f2: { name: "見切り", rate: 40, effect: "counter", desc: "挑発&反撃" },
+            f3: { name: "集中", rate: 70, effect: "focus", desc: "次ダメ+1d3" }
+        },
+        {
+            f1: { name: "二丁拳銃", rate: 30, dmg: () => rollDice(6) + rollDice(6), isAimed: true },
+            f2: { name: "ライフル", rate: 30, dmg: () => rollDice(8) + 3, isAimed: true },
+            f3: { name: "ロックオン", rate: 70, effect: "lockon", desc: "成功率+30%" }
+        }
+    ];
+
+    const state = {
+        players: [
+            { id: 0, name: "探索者 A", hp: 12, maxHp: 12, avoid: 50, bonus: 0, isFocused: false, isCountering: false, isLocked: false, isStunned: false },
+            { id: 1, name: "探索者 B", hp: 15, maxHp: 15, avoid: 75, bonus: 0, isFocused: false, isCountering: false, isLocked: false, isStunned: false },
+            { id: 2, name: "探索者 C", hp: 10, maxHp: 10, avoid: 30, bonus: 0, isFocused: false, isCountering: false, isLocked: false, isStunned: false }
+        ],
+        enemies: [
+            { id: "boss", name: "神話のユニコーン", hp: 100, maxHp: 100, buff: 0, isBound: false, tauntTarget: null, isBoss: true, sprite: "https://raw.githubusercontent.com/hw26a059/materials/main/kodai_magdeburg_unicorn_kaseki.png" }
+        ],
+        turnIndex: 0, 
+        isProcessing: false,
+        isEvasionPhase: false,
+        evasionTargetIdx: null,
+        resolveEvasion: null,
+        battleStarted: false,
+        pendingAction: null 
+    };
+
+    function rollDice(sides) {
+        return Math.floor(Math.random() * sides) + 1;
+    }
+
+    function addLog(text) {
+        const div = document.createElement('div');
+        div.innerHTML = text;
+        const logBox = document.getElementById('logBox');
+        logBox.appendChild(div);
+        logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    function initPlayers() {
+        const container = document.getElementById('playersContainer');
+        container.innerHTML = "";
+        state.players.forEach(p => {
+            const html = `
+                <div class="player-unit" id="unit-${p.id}">
+                    <div class="unit-name" id="name-${p.id}">${p.name}</div>
+                    <div class="hp-counter" id="hpText-${p.id}">${p.hp}</div>
+                    <div class="flex gap-1 justify-center h-4" id="badges-${p.id}"></div>
+                    <div class="text-[10px] text-blue-400">回避: ${p.avoid}%</div>
+                    <div class="command-area" id="commands-${p.id}"></div>
+                </div>
+            `;
+            container.insertAdjacentHTML('beforeend', html);
+        });
+    }
+
+    async function showCutIn(text) {
+        const cutIn = document.getElementById('cutIn');
+        cutIn.textContent = text;
+        cutIn.style.display = 'block';
+        cutIn.style.animation = 'none';
+        void cutIn.offsetWidth;
+        cutIn.style.animation = 'cutInAnim 2s forwards';
+        await new Promise(r => setTimeout(r, 2000));
+        cutIn.style.display = 'none';
+        cutIn.style.animation = '';
+    }
+
+    async function startGame() {
+        document.getElementById('titleScreen').style.display = 'none';
+        initPlayers();
+        updateUI();
+        await showCutIn("【戦闘開始！】");
+        state.battleStarted = true;
+        state.turnIndex = 0;
+        addLog("戦闘開始！探索者のターンです。");
+        updateUI();
+    }
+
+    async function endBattle(isVictory) {
+        state.isProcessing = true;
+        state.battleStarted = false;
+        await showCutIn(isVictory ? "【討伐成功】" : "【全滅...】");
+        document.getElementById('resultTitle').textContent = isVictory ? "VICTORY" : "DEFEAT";
+        document.getElementById('resultTitle').style.color = isVictory ? "#fff" : "#ef4444";
+        document.getElementById('overlay').style.display = 'flex';
+    }
+
+    function updateUI() {
+        state.players.forEach((p, i) => {
+            const text = document.getElementById(`hpText-${i}`);
+            const unit = document.getElementById(`unit-${i}`);
+            const name = document.getElementById(`name-${i}`);
+            const badgeArea = document.getElementById(`badges-${i}`);
+            const commandArea = document.getElementById(`commands-${i}`);
+            
+            if (!text || !unit || !commandArea) return;
+            text.textContent = Math.max(0, p.hp);
+            
+            unit.classList.remove('active', 'target-active');
+            if (state.battleStarted && !state.isProcessing) {
+                if (state.isEvasionPhase && state.evasionTargetIdx === i) {
+                    unit.classList.add('target-active');
+                } else if (!state.isEvasionPhase && state.turnIndex === i) {
+                    unit.classList.add('active');
+                }
+            }
+            
+            badgeArea.innerHTML = '';
+            if (p.isFocused) badgeArea.innerHTML += '<span class="status-badge badge-focus">集中</span>';
+            if (p.isCountering) badgeArea.innerHTML += '<span class="status-badge badge-counter">見切り</span>';
+            if (p.isLocked) badgeArea.innerHTML += '<span class="status-badge badge-lockon">狙い</span>';
+            if (p.isStunned) badgeArea.innerHTML += '<span class="status-badge badge-stun">驚き</span>';
+
+            if (p.hp <= 0) {
+                name.classList.add('dead');
+                text.style.color = "#444";
+                unit.style.opacity = "0.5";
+                commandArea.innerHTML = "";
+            } else {
+                name.classList.remove('dead');
+                text.style.color = p.hp < 4 ? "#f87171" : "#ef4444";
+                unit.style.opacity = "1";
+                renderCommands(i);
+            }
+        });
+
+        const enemyArea = document.getElementById('enemyArea');
+        enemyArea.innerHTML = "";
+        
+        const displayEnemies = [...state.enemies].sort((a, b) => {
+            if (a.pos === 'left') return -1;
+            if (b.pos === 'left') return 1;
+            if (a.isBoss) return 0;
+            return 1;
+        });
+
+        displayEnemies.forEach(e => {
+            const div = document.createElement('div');
+            div.className = `enemy-unit ${e.isBoss ? 'boss' : 'shadow'}`;
+            div.id = `enemy-${e.id}`;
+            div.onclick = () => selectTarget(e.id);
+            
+            div.innerHTML = `
+                <div class="text-center">
+                    <div class="${e.isBoss ? 'text-2xl' : 'text-sm'} mb-1">${e.name}</div>
+                    <div class="bar-container mx-auto">
+                        <div class="bar-fill enemy-hp-fill" style="width: ${(e.hp / e.maxHp * 100)}%"></div>
+                    </div>
+                </div>
+                <div class="enemy-sprite-container">
+                    <div class="enemy-target-marker" id="marker-${e.id}">▼</div>
+                    <img src="${e.sprite}" class="enemy-sprite-img" alt="${e.name}">
+                </div>
+            `;
+            enemyArea.appendChild(div);
+        });
+
+        if (state.pendingAction) {
+            document.getElementById('battleBoard').classList.add('selecting-target');
+        } else {
+            document.getElementById('battleBoard').classList.remove('selecting-target');
+        }
+    }
+
+    function renderCommands(idx) {
+        const area = document.getElementById(`commands-${idx}`);
+        if (!area || !state.battleStarted) {
+            if (area) area.innerHTML = "";
+            return;
+        }
+        
+        const skills = playerSkills[idx];
+        
+        if (state.isEvasionPhase) {
+            if (state.evasionTargetIdx === idx) {
+                area.innerHTML = `<button class="btn btn-evade" onclick="handleEvasionClick(${idx})">回避！</button>`;
+            } else {
+                area.innerHTML = `<button class="btn btn-protect" onclick="handleProtectClick(${idx})">かばう</button>`;
+            }
+            return;
+        }
+
+        if (state.turnIndex === idx && !state.isProcessing) {
+            if (state.players[idx].isStunned) {
+                area.innerHTML = `<div class="text-xs text-yellow-400 text-center py-4">驚いて動けない！</div>`;
+                return;
+            }
+
+            area.innerHTML = `
+                <button class="btn main-cmd" onclick="openSkillMenu(${idx})">戦闘技能</button>
+                <button class="btn main-cmd" onclick="act(${idx}, 'avoid')">回避専念</button>
+                <div class="skill-selector" id="skill-menu-${idx}">
+                    <button class="btn btn-skill" onclick="prepareAction(${idx}, 'f1')">${skills.f1.name}</button>
+                    <button class="btn btn-skill" onclick="prepareAction(${idx}, 'f2')">${skills.f2.name}</button>
+                    <button class="btn btn-skill" onclick="prepareAction(${idx}, 'f3')">${skills.f3.name}</button>
+                    <button class="btn btn-back" onclick="closeSkillMenu(${idx})">戻る</button>
+                </div>
+            `;
+            return;
+        }
+
+        area.innerHTML = "";
+    }
+
+    function openSkillMenu(idx) {
+        const menu = document.getElementById(`skill-menu-${idx}`);
+        if (menu) menu.classList.add('open');
+    }
+
+    function closeSkillMenu(idx) {
+        const menu = document.getElementById(`skill-menu-${idx}`);
+        if (menu) menu.classList.remove('open');
+    }
+
+    function prepareAction(playerIdx, type) {
+        const skill = playerSkills[playerIdx][type];
+        if (skill.dmg || skill.effect === "bind") {
+            state.pendingAction = { playerIdx, type };
+            addLog("ターゲットを選択してください...");
+            updateUI();
+        } else {
+            act(playerIdx, type);
+        }
+    }
+
+    function selectTarget(enemyId) {
+        if (!state.pendingAction) return;
+        const action = state.pendingAction;
+        state.pendingAction = null;
+        act(action.playerIdx, action.type, enemyId);
+    }
+
+    function popDamage(targetId, val, isPlayer = false, color = "#ff4d4d") {
+        const target = document.getElementById(targetId);
+        if (!target) return;
+        const div = document.createElement('div');
+        div.className = 'damage-num';
+        div.style.color = color;
+        div.textContent = val;
+        const rect = target.getBoundingClientRect();
+        div.style.left = (rect.left + rect.width/2 - 20) + 'px';
+        div.style.top = (isPlayer ? rect.top - 20 : rect.top + 20) + 'px';
+        document.body.appendChild(div);
+        setTimeout(() => div.remove(), 800);
+    }
+
+    async function act(playerIdx, type, targetId = null) {
+        if (state.isProcessing || state.turnIndex !== playerIdx) return;
+        const player = state.players[playerIdx];
+
+        state.isProcessing = true;
+        closeSkillMenu(playerIdx);
+        
+        if (type === 'avoid') {
+            addLog(`<b>${player.name}</b>: 回避に専念`);
+            player.bonus = 25; 
+        } else {
+            const skill = playerSkills[playerIdx][type];
+            let rate = skill.rate;
+            const enemy = state.enemies.find(e => e.id === targetId);
+            
+            if (player.isLocked && skill.isAimed) {
+                rate += 30;
+                addLog(`<b>${player.name}</b>: 精密射撃準備完了...`);
+            }
+
+            addLog(`<b>${player.name}</b>: ${skill.name} 判定...`);
+            const roll = rollDice(100);
+            await new Promise(r => setTimeout(r, 600));
+
+            if (roll <= rate) {
+                addLog(`＞ <span class="dice-roll">成功 (${roll}/${rate})</span>`);
+                
+                if (skill.dmg && enemy) {
+                    let d = skill.dmg();
+                    if (player.isFocused) {
+                        const bonus = rollDice(3);
+                        d += bonus;
+                        addLog(`<span class="text-green-400">集中効果！ ダメージ+${bonus}</span>`);
+                        player.isFocused = false;
+                    }
+                    addLog(`${enemy.name}に ${d} ダメージ！`);
+                    enemy.hp = Math.max(0, enemy.hp - d);
+                    popDamage(`enemy-${enemy.id}`, d);
+                    if (skill.isAimed) player.isLocked = false;
+                    
+                    if (enemy.hp <= 0 && !enemy.isBoss) {
+                        addLog(`${enemy.name}は霧散した。`);
+                        state.enemies = state.enemies.filter(e => e.id !== enemy.id);
+                    }
+                }
+
+                if (skill.effect === "bind" && enemy) {
+                    enemy.isBound = true;
+                    addLog(`<span class="text-purple-400">${enemy.name}を拘束した！</span>`);
+                } else if (skill.effect === "counter") {
+                    player.isCountering = true;
+                    const boss = state.enemies.find(e => e.isBoss);
+                    if (boss) boss.tauntTarget = playerIdx;
+                    addLog(`<span class="text-yellow-400">${player.name}は見切りに入った！</span>`);
+                } else if (skill.effect === "focus") {
+                    player.isFocused = true;
+                    addLog(`<span class="text-green-400">${player.name}は精神を集中させた！</span>`);
+                } else if (skill.effect === "lockon") {
+                    player.isLocked = true;
+                    addLog(`<span class="text-red-400">${player.name}は敵をロックオンした！</span>`);
+                }
+            } else {
+                addLog(`＞ <span class="dice-roll">失敗 (${roll}/${rate})</span>`);
+            }
+        }
+
+        updateUI();
+        const boss = state.enemies.find(e => e.isBoss);
+        if (!boss || boss.hp <= 0) {
+            endBattle(true);
+            return;
+        }
+
+        setTimeout(nextTurn, 600);
+    }
+
+    function nextTurn() {
+        state.turnIndex++;
+        state.isProcessing = false;
+        
+        if (state.turnIndex >= 3) {
+            enemyPhase();
+        } else {
+            const currentP = state.players[state.turnIndex];
+            if (currentP.hp <= 0) {
+                nextTurn();
+            } else {
+                updateUI();
+            }
+        }
+    }
+
+    async function handleEvasionClick(idx) {
+        const player = state.players[idx];
+        if (player.isCountering) {
+            addLog(`${player.name}は見切りにより、攻撃を完全に回避！`);
+            await performCounter(idx);
+            finishEvasionPhase();
+            return;
+        }
+        const avoidRoll = rollDice(100);
+        const rate = player.avoid + player.bonus;
+        addLog(`${player.name}の回避判定...`);
+        await new Promise(r => setTimeout(r, 600));
+        if (avoidRoll <= rate) {
+            addLog(`＞ 避けた！ <span class="dice-roll">(${avoidRoll}/${rate})</span>`);
+        } else {
+            addLog(`＞ 被弾... <span class="dice-roll">(${avoidRoll}/${rate})</span>`);
+            applyEnemyDamage(idx);
+        }
+        finishEvasionPhase();
+    }
+
+    async function performCounter(idx) {
+        const player = state.players[idx];
+        const boss = state.enemies.find(e => e.isBoss);
+        if (!boss) return;
+        const totalCounter = rollDice(4) + 2 + boss.buff + rollDice(8);
+        addLog(`<span class="text-yellow-400">${player.name}の反撃！</span> ${totalCounter} ダメージ！`);
+        boss.hp = Math.max(0, boss.hp - totalCounter);
+        popDamage(`enemy-${boss.id}`, totalCounter, false, "#f59e0b");
+        player.isCountering = false;
+        boss.tauntTarget = null;
+        boss.buff = 0; 
+        if (boss.hp <= 0) endBattle(true);
+    }
+
+    async function handleProtectClick(protectorIdx) {
+        const protector = state.players[protectorIdx];
+        const targetIdx = state.evasionTargetIdx;
+        addLog(`${protector.name} が かばう！`);
+        const roll = rollDice(100);
+        await new Promise(r => setTimeout(r, 600));
+        if (roll <= 80) { 
+            addLog(`＞ <span class="dice-roll">成功 (${roll}/80)</span>`);
+            applyEnemyDamage(protectorIdx);
+        } else {
+            addLog(`＞ <span class="dice-roll">失敗 (${roll}/80)</span>`);
+            applyEnemyDamage(targetIdx);
+        }
+        finishEvasionPhase();
+    }
+
+    function applyEnemyDamage(idx) {
+        const player = state.players[idx];
+        const boss = state.enemies.find(e => e.isBoss);
+        const d = rollDice(4) + 2 + (boss ? boss.buff : 0);
+        player.hp -= d;
+        if (boss) boss.buff = 0;
+        popDamage(`hpText-${idx}`, d, true);
+        addLog(`${player.name} は ${d} ダメージ！`);
+    }
+
+    function finishEvasionPhase() {
+        state.isEvasionPhase = false;
+        state.evasionTargetIdx = null;
+        updateUI();
+        if (state.resolveEvasion) state.resolveEvasion();
+    }
+
+    async function enemyPhase() {
+        state.isProcessing = true;
+        
+        state.players.forEach(p => {
+            if (p.isStunned) p.isStunned = false; 
+        });
+
+        const currentEnemies = [...state.enemies];
+        for (const enemy of currentEnemies) {
+            if (enemy.hp <= 0) continue;
+            
+            updateUI();
+            await new Promise(r => setTimeout(r, 800));
+
+            if (enemy.isBound) {
+                addLog(`<b>${enemy.name}</b>: 拘束中...`);
+                enemy.isBound = false;
+                continue;
+            }
+
+            if (enemy.isBoss) {
+                await bossAction(enemy);
+            } else {
+                await shadowAction(enemy);
+            }
+            
+            if (state.players.every(p => p.hp <= 0)) {
+                endBattle(false);
+                return;
+            }
+        }
+
+        state.players.forEach(p => {
+            p.isCountering = false;
+            p.bonus = 0;
+        });
+        state.enemies.forEach(e => e.tauntTarget = null);
+        
+        updateUI();
+        await new Promise(r => setTimeout(r, 1000));
+        state.turnIndex = 0;
+        state.isProcessing = false;
+        while(state.turnIndex < 3 && state.players[state.turnIndex].hp <= 0) {
+            state.turnIndex++;
+        }
+        updateUI();
+    }
+
+    async function bossAction(boss) {
+        const shadowCount = state.enemies.filter(e => !e.isBoss).length;
+        const canSummon = shadowCount < 2;
+        
+        const actionRoll = rollDice(100);
+        
+        if (canSummon && actionRoll <= 40) {
+            addLog(`<b>${boss.name}</b>: 嘶きが響き渡る！`);
+            await new Promise(r => setTimeout(r, 600));
+            summonShadow();
+            addLog(`影が出現した！`);
+        } else if (actionRoll <= 85) {
+            await bossAttack(boss);
+        } else {
+            addLog(`<b>${boss.name}</b>: 魔力を溜めている...`);
+            boss.buff += rollDice(3);
+        }
+    }
+
+    function summonShadow() {
+        const shadowCount = state.enemies.filter(e => !e.isBoss).length;
+        if (shadowCount >= 2) return;
+        
+        const existingPos = state.enemies.filter(e => !e.isBoss).map(e => e.pos);
+        const newPos = existingPos.includes('left') ? 'right' : 'left';
+        
+        const newShadow = {
+            id: `shadow-${Date.now()}`,
+            name: "影",
+            hp: 7,
+            maxHp: 7,
+            isBoss: false,
+            pos: newPos,
+            sprite: "https://raw.githubusercontent.com/hw26a059/T/main/akuma_shadow.png"
+        };
+        
+        state.enemies.push(newShadow);
+        updateUI();
+    }
+
+    async function bossAttack(boss) {
+        let targetIdx = boss.tauntTarget;
+        if (targetIdx === null || state.players[targetIdx].hp <= 0) {
+            const targets = state.players.map((p, i) => p.hp > 0 ? i : -1).filter(i => i !== -1);
+            if (targets.length === 0) return;
+            targetIdx = targets[Math.floor(Math.random() * targets.length)];
+        }
+        
+        addLog(`<b>${boss.name}</b>: 貫く攻撃 ＞ ${state.players[targetIdx].name}`);
+        const roll = rollDice(100);
+        await new Promise(r => setTimeout(r, 600));
+        if (roll <= 85) {
+            addLog(`＞ 成功 (${roll}/85)`);
+            state.isEvasionPhase = true;
+            state.evasionTargetIdx = targetIdx;
+            updateUI();
+            await new Promise(resolve => { state.resolveEvasion = resolve; });
+        } else {
+            addLog(`＞ 失敗 (${roll}/85)`);
+        }
+    }
+
+    async function shadowAction(shadow) {
+        const targets = state.players.map((p, i) => p.hp > 0 ? i : -1).filter(i => i !== -1);
+        if (targets.length === 0) return;
+        const targetIdx = targets[Math.floor(Math.random() * targets.length)];
+        const target = state.players[targetIdx];
+        
+        const moveRoll = rollDice(2);
+        if (moveRoll === 1) {
+            addLog(`<b>${shadow.name}</b>: 引っ掻く ＞ ${target.name}`);
+            const roll = rollDice(100);
+            if (roll <= 70) {
+                const d = rollDice(3);
+                target.hp -= d;
+                popDamage(`hpText-${targetIdx}`, d, true);
+                addLog(`＞ 成功！ ${d} ダメージ。`);
+            } else {
+                addLog(`＞ 失敗。`);
+            }
+        } else {
+            addLog(`<b>${shadow.name}</b>: 驚かす ＞ ${target.name}`);
+            const roll = rollDice(100);
+            if (roll <= 50) {
+                target.isStunned = true;
+                addLog(`＞ <span class="text-yellow-400">成功！ ${target.name}は恐怖で身がすくんだ。</span>`);
+            } else {
+                addLog(`＞ 失敗。`);
+            }
+        }
+    }
+</script>
+
+</body>
+</html>
